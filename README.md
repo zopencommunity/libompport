@@ -6,12 +6,10 @@ LLVM's OpenMP runtime library
 
 ### Status (z/OS)
 
-| Build line | LLVM | Status |
-|---|---|---|
-| STABLE | 21.1.8 | builds, but **not usable**: OpenMP programs hang in their first runtime call |
-| DEV | 23.1.7 | **works** with IBM C/C++ for Open Enterprise Languages 3 (OEL 3) |
+`libomp` 23.1.7 **works** on z/OS when OpenMP programs are compiled with IBM
+C/C++ for Open Enterprise Languages 3 (OEL 3). The z/OS fixes for the runtime
+are described in [patches/README.md](patches/README.md).
 
-The DEV line fixes the runtime (see [dev-patches/README.md](dev-patches/README.md)).
 A smoke test (`tests/omp_smoke.c`, run by `zopen build`) compiles a program with
 `-fopenmp` and runs it with 4 threads. It covers parallel regions with many
 shared variables, critical, atomic, barrier, threadprivate, tasks, dynamic loop
@@ -45,8 +43,7 @@ cd libompport
 ```
 2. Build using zopen:
 ```bash
-zopen build -vv                 # DEV line (default): LLVM 23.1.7, with the runtime fixes
-zopen build -vv -build STABLE   # STABLE line: LLVM 21.1.8
+zopen build -vv
 ```
 
 See the [zopen porting guide](https://zopen.community/#/Guides/Porting) for more details.

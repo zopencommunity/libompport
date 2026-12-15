@@ -1,8 +1,8 @@
-diff --git a/runtime/cmake/config-ix.cmake b/runtime/cmake/config-ix.cmake
-index 144c657..a2b26fd 100644
---- a/runtime/cmake/config-ix.cmake
-+++ b/runtime/cmake/config-ix.cmake
-@@ -158,6 +158,8 @@ endif()
+diff --git a/openmp/runtime/cmake/config-ix.cmake b/openmp/runtime/cmake/config-ix.cmake
+index d8d031a..bfd36c2 100644
+--- a/openmp/runtime/cmake/config-ix.cmake
++++ b/openmp/runtime/cmake/config-ix.cmake
+@@ -155,6 +155,8 @@ endif()
  # with either the Emscripten or wasi-threads flavor ends up using the pthreads
  # interface in a WebAssembly-compiled libc; CMake does not yet know how to
  # detect this.

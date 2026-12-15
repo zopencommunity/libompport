@@ -1,21 +1,21 @@
-diff --git a/runtime/src/CMakeLists.txt b/runtime/src/CMakeLists.txt
-index 698e185..319a8f0 100644
---- a/runtime/src/CMakeLists.txt
-+++ b/runtime/src/CMakeLists.txt
-@@ -124,7 +124,7 @@ else()
-     if(${CMAKE_SYSTEM_NAME} MATCHES "AIX")
+diff --git a/openmp/runtime/src/CMakeLists.txt b/openmp/runtime/src/CMakeLists.txt
+index 4272967..0369a0c 100644
+--- a/openmp/runtime/src/CMakeLists.txt
++++ b/openmp/runtime/src/CMakeLists.txt
+@@ -126,6 +126,8 @@ else()
+     libomp_append(LIBOMP_CXXFILES kmp_gsupport.cpp)
+     if("${CMAKE_SYSTEM_NAME}" MATCHES "AIX")
        libomp_append(LIBOMP_GNUASMFILES z_AIX_asm.S) # AIX assembly file
++    elseif("${CMAKE_SYSTEM_NAME}" MATCHES "OS390")
++      # z/OS: no assembly file, kmp_invoke_microtask.cpp provides the C version
      else()
--      libomp_append(LIBOMP_GNUASMFILES z_Linux_asm.S) # Unix assembly file
-+        #libomp_append(LIBOMP_GNUASMFILES z_Linux_asm.S) # Unix assembly file
+       libomp_append(LIBOMP_GNUASMFILES z_Linux_asm.S) # Unix assembly file
      endif()
-   endif()
-   libomp_append(LIBOMP_CXXFILES thirdparty/ittnotify/ittnotify_static.cpp LIBOMP_USE_ITT_NOTIFY)
-diff --git a/runtime/src/kmp.h b/runtime/src/kmp.h
-index 197cf54..47ff58f 100644
---- a/runtime/src/kmp.h
-+++ b/runtime/src/kmp.h
-@@ -1421,6 +1421,10 @@ extern kmp_uint64 __kmp_now_nsec();
+diff --git a/openmp/runtime/src/kmp.h b/openmp/runtime/src/kmp.h
+index 818e07c..af80363 100644
+--- a/openmp/runtime/src/kmp.h
++++ b/openmp/runtime/src/kmp.h
+@@ -1389,6 +1389,10 @@ extern kmp_uint64 __kmp_now_nsec();
  /* TODO: tune for KMP_OS_AIX */
  #define KMP_INIT_WAIT 1024U /* initial number of spin-tests   */
  #define KMP_NEXT_WAIT 512U /* susequent number of spin-tests */
@@ -26,11 +26,11 @@ index 197cf54..47ff58f 100644
  #endif
  
  #if KMP_ARCH_X86 || KMP_ARCH_X86_64
-diff --git a/runtime/src/kmp_affinity.cpp b/runtime/src/kmp_affinity.cpp
-index 5038950..61ef895 100644
---- a/runtime/src/kmp_affinity.cpp
-+++ b/runtime/src/kmp_affinity.cpp
-@@ -1434,6 +1434,7 @@ void KMPAffinity::Mask::operator delete[](void *p) { __kmp_free(p); }
+diff --git a/openmp/runtime/src/kmp_affinity.cpp b/openmp/runtime/src/kmp_affinity.cpp
+index 6a0e291..968da5c 100644
+--- a/openmp/runtime/src/kmp_affinity.cpp
++++ b/openmp/runtime/src/kmp_affinity.cpp
+@@ -1436,6 +1436,7 @@ void KMPAffinity::Mask::operator delete[](void *p) { __kmp_free(p); }
  void *KMPAffinity::operator new(size_t n) { return __kmp_allocate(n); }
  void KMPAffinity::operator delete(void *p) { __kmp_free(p); }
  
@@ -38,7 +38,7 @@ index 5038950..61ef895 100644
  void KMPAffinity::pick_api() {
    KMPAffinity *affinity_dispatch;
    if (picked_api)
-@@ -1453,6 +1454,7 @@ void KMPAffinity::pick_api() {
+@@ -1455,6 +1456,7 @@ void KMPAffinity::pick_api() {
    __kmp_affinity_dispatch = affinity_dispatch;
    picked_api = true;
  }
@@ -46,10 +46,10 @@ index 5038950..61ef895 100644
  
  void KMPAffinity::destroy_api() {
    if (__kmp_affinity_dispatch != NULL) {
-diff --git a/runtime/src/kmp_barrier.h b/runtime/src/kmp_barrier.h
-index ae9b8d6..9b5cc10 100644
---- a/runtime/src/kmp_barrier.h
-+++ b/runtime/src/kmp_barrier.h
+diff --git a/openmp/runtime/src/kmp_barrier.h b/openmp/runtime/src/kmp_barrier.h
+index 40d5580..aa9b586 100644
+--- a/openmp/runtime/src/kmp_barrier.h
++++ b/openmp/runtime/src/kmp_barrier.h
 @@ -15,6 +15,12 @@
  
  #include "kmp.h"
@@ -63,11 +63,11 @@ index ae9b8d6..9b5cc10 100644
  
  #if KMP_HAVE_XMMINTRIN_H && KMP_HAVE__MM_MALLOC
  #include <xmmintrin.h>
-diff --git a/runtime/src/kmp_config.h.cmake b/runtime/src/kmp_config.h.cmake
-index d64c9a4..f2320dd 100644
---- a/runtime/src/kmp_config.h.cmake
-+++ b/runtime/src/kmp_config.h.cmake
-@@ -142,7 +142,7 @@
+diff --git a/openmp/runtime/src/kmp_config.h.cmake b/openmp/runtime/src/kmp_config.h.cmake
+index c5e8cfa..dc58dd9 100644
+--- a/openmp/runtime/src/kmp_config.h.cmake
++++ b/openmp/runtime/src/kmp_config.h.cmake
+@@ -143,7 +143,7 @@
  
  // use shared memory with dynamic library (except Android, where shm_*
  // functions don't exist).
@@ -76,11 +76,11 @@ index d64c9a4..f2320dd 100644
  #define KMP_USE_SHM
  #endif
  #endif // KMP_CONFIG_H
-diff --git a/runtime/src/kmp_ftn_entry.h b/runtime/src/kmp_ftn_entry.h
-index 59a9571..e3adb9e 100644
---- a/runtime/src/kmp_ftn_entry.h
-+++ b/runtime/src/kmp_ftn_entry.h
-@@ -706,7 +706,7 @@ int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_THREAD_NUM)(void) {
+diff --git a/openmp/runtime/src/kmp_ftn_entry.h b/openmp/runtime/src/kmp_ftn_entry.h
+index 1c8e568..dfcbed8 100644
+--- a/openmp/runtime/src/kmp_ftn_entry.h
++++ b/openmp/runtime/src/kmp_ftn_entry.h
+@@ -704,7 +704,7 @@ int FTN_STDCALL KMP_EXPAND_NAME(FTN_GET_THREAD_NUM)(void) {
  
  #if KMP_OS_DARWIN || KMP_OS_DRAGONFLY || KMP_OS_FREEBSD || KMP_OS_NETBSD ||    \
      KMP_OS_OPENBSD || KMP_OS_HAIKU || KMP_OS_HURD || KMP_OS_SOLARIS ||         \
@@ -89,10 +89,24 @@ index 59a9571..e3adb9e 100644
    gtid = __kmp_entry_gtid();
  #elif KMP_OS_WINDOWS
    if (!__kmp_init_parallel ||
-diff --git a/runtime/src/kmp_lock.h b/runtime/src/kmp_lock.h
+diff --git a/openmp/runtime/src/kmp_invoke_microtask.cpp b/openmp/runtime/src/kmp_invoke_microtask.cpp
+index f14f27c..6c77ce0 100644
+--- a/openmp/runtime/src/kmp_invoke_microtask.cpp
++++ b/openmp/runtime/src/kmp_invoke_microtask.cpp
+@@ -2,7 +2,8 @@
+ 
+ #if !(KMP_ARCH_X86 || KMP_ARCH_X86_64 || KMP_MIC || KMP_ARCH_AARCH64 ||        \
+       KMP_ARCH_PPC64 || KMP_ARCH_RISCV64 || KMP_ARCH_LOONGARCH64 ||            \
+-      KMP_ARCH_ARM || KMP_ARCH_VE || KMP_ARCH_S390X || KMP_ARCH_PPC_XCOFF ||   \
++      KMP_ARCH_ARM || KMP_ARCH_VE || (KMP_ARCH_S390X && !KMP_OS_ZOS) ||       \
++      KMP_ARCH_PPC_XCOFF ||                                                    \
+       KMP_ARCH_AARCH64_32)
+ 
+ // Because WebAssembly will use `call_indirect` to invoke the microtask and
+diff --git a/openmp/runtime/src/kmp_lock.h b/openmp/runtime/src/kmp_lock.h
 index 6202f3d..9a0168f 100644
---- a/runtime/src/kmp_lock.h
-+++ b/runtime/src/kmp_lock.h
+--- a/openmp/runtime/src/kmp_lock.h
++++ b/openmp/runtime/src/kmp_lock.h
 @@ -284,7 +284,7 @@ typedef union kmp_ticket_lock kmp_ticket_lock_t;
  // Note the macro argument. It is important to make var properly initialized.
  #define KMP_TICKET_LOCK_INITIALIZER(lock)                                      \
@@ -102,10 +116,10 @@ index 6202f3d..9a0168f 100644
    }
  
  extern int __kmp_acquire_ticket_lock(kmp_ticket_lock_t *lck, kmp_int32 gtid);
-diff --git a/runtime/src/kmp_os.h b/runtime/src/kmp_os.h
-index e8ad2a6..cbb82a2 100644
---- a/runtime/src/kmp_os.h
-+++ b/runtime/src/kmp_os.h
+diff --git a/openmp/runtime/src/kmp_os.h b/openmp/runtime/src/kmp_os.h
+index c5da19d..badebec 100644
+--- a/openmp/runtime/src/kmp_os.h
++++ b/openmp/runtime/src/kmp_os.h
 @@ -13,6 +13,7 @@
  #ifndef KMP_OS_H
  #define KMP_OS_H
@@ -132,7 +146,7 @@ index e8ad2a6..cbb82a2 100644
  #else
  #define KMP_ALIGN(bytes) __attribute__((aligned(bytes)))
  #define KMP_THREAD_LOCAL __thread
-@@ -1298,6 +1303,9 @@ extern void *__kmp_lookup_symbol(const char *name, bool next = false);
+@@ -1300,6 +1305,9 @@ extern void *__kmp_lookup_symbol(const char *name, bool next = false);
  #elif KMP_OS_WASI || KMP_OS_EMSCRIPTEN
  #define KMP_DLSYM(name) nullptr
  #define KMP_DLSYM_NEXT(name) nullptr
@@ -142,10 +156,10 @@ index e8ad2a6..cbb82a2 100644
  #else
  #define KMP_DLSYM(name) dlsym(RTLD_DEFAULT, name)
  #define KMP_DLSYM_NEXT(name) dlsym(RTLD_NEXT, name)
-diff --git a/runtime/src/kmp_platform.h b/runtime/src/kmp_platform.h
-index 609b7c4..368f914 100644
---- a/runtime/src/kmp_platform.h
-+++ b/runtime/src/kmp_platform.h
+diff --git a/openmp/runtime/src/kmp_platform.h b/openmp/runtime/src/kmp_platform.h
+index 7d88c02..6d3bb18 100644
+--- a/openmp/runtime/src/kmp_platform.h
++++ b/openmp/runtime/src/kmp_platform.h
 @@ -28,6 +28,7 @@
  #define KMP_OS_WASI 0
  #define KMP_OS_EMSCRIPTEN 0
@@ -182,11 +196,11 @@ index 609b7c4..368f914 100644
  #undef KMP_OS_UNIX
  #define KMP_OS_UNIX 1
  #endif
-diff --git a/runtime/src/kmp_runtime.cpp b/runtime/src/kmp_runtime.cpp
-index 6afea9b..975c789 100644
---- a/runtime/src/kmp_runtime.cpp
-+++ b/runtime/src/kmp_runtime.cpp
-@@ -8959,7 +8959,7 @@ __kmp_determine_reduction_method(
+diff --git a/openmp/runtime/src/kmp_runtime.cpp b/openmp/runtime/src/kmp_runtime.cpp
+index c402645..34f8c1c 100644
+--- a/openmp/runtime/src/kmp_runtime.cpp
++++ b/openmp/runtime/src/kmp_runtime.cpp
+@@ -8928,7 +8928,7 @@ __kmp_determine_reduction_method(
  
  #if KMP_OS_LINUX || KMP_OS_DRAGONFLY || KMP_OS_FREEBSD || KMP_OS_NETBSD ||     \
      KMP_OS_OPENBSD || KMP_OS_WINDOWS || KMP_OS_DARWIN || KMP_OS_HAIKU ||       \
@@ -195,7 +209,7 @@ index 6afea9b..975c789 100644
  
      int teamsize_cutoff = 4;
  
-@@ -8991,7 +8991,7 @@ __kmp_determine_reduction_method(
+@@ -8960,7 +8960,7 @@ __kmp_determine_reduction_method(
  
  #if KMP_OS_LINUX || KMP_OS_DRAGONFLY || KMP_OS_FREEBSD || KMP_OS_NETBSD ||     \
      KMP_OS_OPENBSD || KMP_OS_WINDOWS || KMP_OS_HAIKU || KMP_OS_HURD ||         \
@@ -204,10 +218,10 @@ index 6afea9b..975c789 100644
  
      // basic tuning
  
-diff --git a/runtime/src/kmp_safe_c_api.h b/runtime/src/kmp_safe_c_api.h
+diff --git a/openmp/runtime/src/kmp_safe_c_api.h b/openmp/runtime/src/kmp_safe_c_api.h
 index 79f4a7f..84500b9 100644
---- a/runtime/src/kmp_safe_c_api.h
-+++ b/runtime/src/kmp_safe_c_api.h
+--- a/openmp/runtime/src/kmp_safe_c_api.h
++++ b/openmp/runtime/src/kmp_safe_c_api.h
 @@ -13,7 +13,7 @@
  #include <type_traits>
  #include "kmp_platform.h"
@@ -226,10 +240,10 @@ index 79f4a7f..84500b9 100644
  #define KMP_ALLOCA __builtin_alloca
  #else
  #define KMP_ALLOCA alloca
-diff --git a/runtime/src/kmp_wrapper_getpid.h b/runtime/src/kmp_wrapper_getpid.h
+diff --git a/openmp/runtime/src/kmp_wrapper_getpid.h b/openmp/runtime/src/kmp_wrapper_getpid.h
 index 9854d61..292c740 100644
---- a/runtime/src/kmp_wrapper_getpid.h
-+++ b/runtime/src/kmp_wrapper_getpid.h
+--- a/openmp/runtime/src/kmp_wrapper_getpid.h
++++ b/openmp/runtime/src/kmp_wrapper_getpid.h
 @@ -17,7 +17,7 @@
  
  // On Unix-like systems (Linux* OS and OS X*) getpid() is declared in standard
@@ -248,10 +262,10 @@ index 9854d61..292c740 100644
  #include <pthread.h>
  #define __kmp_gettid() pthread_self()
  #elif KMP_OS_HAIKU
-diff --git a/runtime/src/kmp_wrapper_malloc.h b/runtime/src/kmp_wrapper_malloc.h
+diff --git a/openmp/runtime/src/kmp_wrapper_malloc.h b/openmp/runtime/src/kmp_wrapper_malloc.h
 index 1f75e88..5b017e6 100644
---- a/runtime/src/kmp_wrapper_malloc.h
-+++ b/runtime/src/kmp_wrapper_malloc.h
+--- a/openmp/runtime/src/kmp_wrapper_malloc.h
++++ b/openmp/runtime/src/kmp_wrapper_malloc.h
 @@ -95,7 +95,7 @@
  #if KMP_MSVC_COMPAT
  #define alloca _alloca // Allow to use alloca() with no underscore.
@@ -261,10 +275,10 @@ index 1f75e88..5b017e6 100644
  // Declared in "stdlib.h".
  #elif KMP_OS_UNIX
  #include <alloca.h> // Linux* OS and OS X*: alloc() declared in "alloca".
-diff --git a/runtime/src/ompt-general.cpp b/runtime/src/ompt-general.cpp
-index 1a778e4..fa6c5f1 100644
---- a/runtime/src/ompt-general.cpp
-+++ b/runtime/src/ompt-general.cpp
+diff --git a/openmp/runtime/src/ompt-general.cpp b/openmp/runtime/src/ompt-general.cpp
+index 1682f7e..61ff916 100644
+--- a/openmp/runtime/src/ompt-general.cpp
++++ b/openmp/runtime/src/ompt-general.cpp
 @@ -35,6 +35,10 @@
   * macros
   ****************************************************************************/
@@ -276,10 +290,10 @@ index 1a778e4..fa6c5f1 100644
  #define ompt_get_callback_success 1
  #define ompt_get_callback_failure 0
  
-diff --git a/runtime/src/ompt-specific.cpp b/runtime/src/ompt-specific.cpp
-index 94ae2e5..af853d3 100644
---- a/runtime/src/ompt-specific.cpp
-+++ b/runtime/src/ompt-specific.cpp
+diff --git a/openmp/runtime/src/ompt-specific.cpp b/openmp/runtime/src/ompt-specific.cpp
+index 94ae2e5..30a5d0b 100644
+--- a/openmp/runtime/src/ompt-specific.cpp
++++ b/openmp/runtime/src/ompt-specific.cpp
 @@ -27,6 +27,10 @@
  #define THREAD_LOCAL __thread
  #endif
@@ -298,16 +312,16 @@ index 94ae2e5..af853d3 100644
 +#if KMP_OS_ZOS
 +static __tlssim<uint64_t> id_tls(0);
 +#define ID (*id_tls.access())
-+#elif
++#else
    static THREAD_LOCAL uint64_t ID = 0;
 +#endif
    if (ID == 0) {
      uint64_t new_thread = KMP_TEST_THEN_INC64((kmp_int64 *)&thread);
      ID = new_thread << (sizeof(uint64_t) * 8 - OMPT_THREAD_ID_BITS);
-diff --git a/runtime/src/z_Linux_util.cpp b/runtime/src/z_Linux_util.cpp
-index 368c0b6..0c3f855 100644
---- a/runtime/src/z_Linux_util.cpp
-+++ b/runtime/src/z_Linux_util.cpp
+diff --git a/openmp/runtime/src/z_Linux_util.cpp b/openmp/runtime/src/z_Linux_util.cpp
+index f42fc68..7aa7579 100644
+--- a/openmp/runtime/src/z_Linux_util.cpp
++++ b/openmp/runtime/src/z_Linux_util.cpp
 @@ -21,7 +21,7 @@
  #include "kmp_wait_release.h"
  #include "kmp_wrapper_getpid.h"
@@ -375,50 +389,3 @@ index 368c0b6..0c3f855 100644
  #else // Linux* OS
  
  // The function returns number of running (not sleeping) threads, or -1 in case
-@@ -3099,4 +3105,46 @@ bool __kmp_detect_tmp() {
-   }
- }
- 
-+// For !KMP_COMPILER_MSVC, this function is provided in assembly form
-+// by z_Linux_asm.S.
-+int __kmp_invoke_microtask(microtask_t pkfn, int gtid, int tid, int argc,
-+                           void *p_argv[]
-+) {
-+
-+  switch (argc) {
-+  case 0:
-+    (*pkfn)(&gtid, &tid);
-+    break;
-+  case 1:
-+    (*pkfn)(&gtid, &tid, p_argv[0]);
-+    break;
-+  case 2:
-+    (*pkfn)(&gtid, &tid, p_argv[0], p_argv[1]);
-+    break;
-+  case 3:
-+    (*pkfn)(&gtid, &tid, p_argv[0], p_argv[1], p_argv[2]);
-+    break;
-+  case 4:
-+    (*pkfn)(&gtid, &tid, p_argv[0], p_argv[1], p_argv[2], p_argv[3]);
-+    break;
-+  case 5:
-+    (*pkfn)(&gtid, &tid, p_argv[0], p_argv[1], p_argv[2], p_argv[3], p_argv[4]);
-+    break;
-+  default: {
-+    // p_argv[6] and onwards must be passed on the stack since 8 registers are
-+    // already used.
-+    size_t len = (argc - 6) * sizeof(void *);
-+    void *argbuf = __builtin_alloca(len);
-+    memcpy(argbuf, &p_argv[6], len);
-+  }
-+    [[fallthrough]];
-+  case 6:
-+    (*pkfn)(&gtid, &tid, p_argv[0], p_argv[1], p_argv[2], p_argv[3], p_argv[4],
-+            p_argv[5]);
-+    break;
-+  }
-+
-+  return 1;
-+}
-+
- // end of file //
