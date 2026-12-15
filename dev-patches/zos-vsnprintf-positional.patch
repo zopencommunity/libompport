@@ -1,0 +1,238 @@
+diff --git a/openmp/runtime/src/kmp_safe_c_api.h b/openmp/runtime/src/kmp_safe_c_api.h
+index 84500b9..dfaa4ce 100644
+--- a/openmp/runtime/src/kmp_safe_c_api.h
++++ b/openmp/runtime/src/kmp_safe_c_api.h
+@@ -67,7 +67,17 @@ template <typename T> struct kmp_get_rmax_t<T, true> {
+ #define KMP_STRCPY_S(dst, bsz, src) strcpy(dst, src)
+ #define KMP_STRNCPY_S(dst, bsz, src, cnt) strncpy(dst, src, cnt)
+ #define KMP_STRNCAT_S(dst, bsz, src, cnt) strncat(dst, src, cnt)
++#if KMP_OS_ZOS
++// The z/OS C library does not support positional arguments ("%1$s") in the
++// vprintf family; kmp_str.cpp provides a vsnprintf that resolves them.
++#include <stdarg.h>
++#include <stddef.h>
++extern "C" int __kmp_zos_vsnprintf(char *buf, size_t size, const char *format,
++                                   va_list args);
++#define KMP_VSNPRINTF __kmp_zos_vsnprintf
++#else
+ #define KMP_VSNPRINTF vsnprintf
++#endif
+ #define KMP_STRNCPY strncpy
+ #define KMP_STRLEN strlen
+ #define KMP_MEMCPY memcpy
+diff --git a/openmp/runtime/src/kmp_str.cpp b/openmp/runtime/src/kmp_str.cpp
+index 8338767..a0a9396 100644
+--- a/openmp/runtime/src/kmp_str.cpp
++++ b/openmp/runtime/src/kmp_str.cpp
+@@ -15,6 +15,7 @@
+ #include <stdarg.h> // va_*
+ #include <stdio.h> // vsnprintf()
+ #include <stdlib.h> // malloc(), realloc()
++#include <string.h> // strchr(), strlen(), memcpy()
+ 
+ #include "kmp.h"
+ #include "kmp_i18n.h"
+@@ -157,6 +158,203 @@ void __kmp_str_buf_catbuf(kmp_str_buf_t *dest, const kmp_str_buf_t *src) {
+   KMP_STR_BUF_INVARIANT(dest);
+ } // __kmp_str_buf_catbuf
+ 
++#if KMP_OS_ZOS
++// The vprintf family of the z/OS C library rejects positional arguments
++// ("%1$s") and returns -1, while the message catalog uses them throughout
++// (and some messages reorder or repeat arguments). Resolve the positions here:
++// fetch the arguments in position order, then format each conversion without
++// its "n$" prefix. The catalog only needs d, i, u, x, X, o, c, s and p with
++// the l and ll length modifiers; anything else makes the call fail.
++// Formats without positional arguments go straight to vsnprintf().
++namespace {
++enum zos_arg_kind { ZOS_ARG_NONE, ZOS_ARG_INT, ZOS_ARG_LONG, ZOS_ARG_LLONG,
++                    ZOS_ARG_PTR };
++struct zos_conv {
++  const char *start; // the '%'
++  const char *spec; // first character after "n$"
++  const char *end; // one past the conversion character
++  int pos; // 1-based argument position
++};
++const int ZOS_MAX_ARGS = 16;
++
++// Parse the conversion at p (just after '%'). Returns false if it is not a
++// positional conversion this code supports.
++bool zos_parse_conv(const char *p, zos_conv *c, zos_arg_kind *kind) {
++  int pos = 0;
++  while (*p >= '0' && *p <= '9')
++    pos = pos * 10 + (*p++ - '0');
++  if (*p != '$' || pos < 1 || pos > ZOS_MAX_ARGS)
++    return false;
++  c->pos = pos;
++  c->spec = ++p;
++  while (*p && strchr("-+ #0", *p))
++    p++;
++  while (*p >= '0' && *p <= '9')
++    p++;
++  if (*p == '.') {
++    p++;
++    while (*p >= '0' && *p <= '9')
++      p++;
++  }
++  int longs = 0;
++  while (*p == 'l' && longs < 2) {
++    p++;
++    longs++;
++  }
++  switch (*p) {
++  case 'd':
++  case 'i':
++  case 'u':
++  case 'x':
++  case 'X':
++  case 'o':
++  case 'c':
++    *kind = longs == 2 ? ZOS_ARG_LLONG : longs == 1 ? ZOS_ARG_LONG : ZOS_ARG_INT;
++    break;
++  case 's':
++  case 'p':
++    if (longs)
++      return false;
++    *kind = ZOS_ARG_PTR;
++    break;
++  default:
++    return false;
++  }
++  c->end = p + 1;
++  return true;
++}
++} // namespace
++
++extern "C" int __kmp_zos_vsnprintf(char *buf, size_t size, const char *format,
++                                   va_list args) {
++  // Find the conversions; plain vsnprintf() if none is positional.
++  zos_arg_kind kinds[ZOS_MAX_ARGS + 1] = {ZOS_ARG_NONE};
++  zos_conv convs[64];
++  int nconv = 0, maxpos = 0;
++  bool positional = false;
++  for (const char *p = format; *p; p++) {
++    if (*p != '%')
++      continue;
++    if (p[1] == '%') {
++      p++;
++      continue;
++    }
++    const char *q = p + 1;
++    while (*q >= '0' && *q <= '9')
++      q++;
++    if (*q != '$') {
++      if (positional)
++        return -1; // mixing positional and sequential arguments
++      continue;
++    }
++    zos_arg_kind kind;
++    if (nconv == 64 || !zos_parse_conv(p + 1, &convs[nconv], &kind))
++      return -1;
++    if (nconv == 0 && p != format) {
++      // a sequential conversion before the first positional one?
++      for (const char *r = format; r < p; r++) {
++        if (*r == '%' && r[1] != '%')
++          return -1;
++        if (*r == '%')
++          r++;
++      }
++    }
++    positional = true;
++    int pos = convs[nconv].pos;
++    if (kinds[pos] != ZOS_ARG_NONE && kinds[pos] != kind)
++      return -1;
++    kinds[pos] = kind;
++    if (pos > maxpos)
++      maxpos = pos;
++    convs[nconv].start = p;
++    p = convs[nconv].end - 1;
++    nconv++;
++  }
++  if (!positional)
++    return vsnprintf(buf, size, format, args);
++
++  // Fetch the arguments in position order; every position must be used.
++  union {
++    int i;
++    long l;
++    long long ll;
++    void *ptr;
++  } vals[ZOS_MAX_ARGS + 1];
++  va_list ap;
++  va_copy(ap, args);
++  for (int pos = 1; pos <= maxpos; pos++) {
++    switch (kinds[pos]) {
++    case ZOS_ARG_INT:
++      vals[pos].i = va_arg(ap, int);
++      break;
++    case ZOS_ARG_LONG:
++      vals[pos].l = va_arg(ap, long);
++      break;
++    case ZOS_ARG_LLONG:
++      vals[pos].ll = va_arg(ap, long long);
++      break;
++    case ZOS_ARG_PTR:
++      vals[pos].ptr = va_arg(ap, void *);
++      break;
++    default:
++      va_end(ap);
++      return -1; // a gap in the positions: its type is unknown
++    }
++  }
++  va_end(ap);
++
++  // Format: literal text, then each conversion without "n$". Like
++  // vsnprintf(), write at most size - 1 characters and return the full length.
++  size_t total = 0;
++  char dummy[1];
++  const char *lit = format;
++  for (int k = 0; k <= nconv; k++) {
++    const char *lit_end = k < nconv ? convs[k].start : format + strlen(format);
++    for (const char *p = lit; p < lit_end; p++) {
++      if (*p == '%' && p[1] == '%')
++        p++;
++      if (total + 1 < size)
++        buf[total] = *p;
++      total++;
++    }
++    if (k == nconv)
++      break;
++    char spec[32];
++    size_t len = convs[k].end - convs[k].spec;
++    if (len + 2 > sizeof(spec))
++      return -1;
++    spec[0] = '%';
++    memcpy(spec + 1, convs[k].spec, len);
++    spec[len + 1] = '\0';
++    char *dst = total < size ? buf + total : dummy;
++    size_t room = total < size ? size - total : 0;
++    int n;
++    int pos = convs[k].pos;
++    switch (kinds[pos]) {
++    case ZOS_ARG_INT:
++      n = snprintf(dst, room, spec, vals[pos].i);
++      break;
++    case ZOS_ARG_LONG:
++      n = snprintf(dst, room, spec, vals[pos].l);
++      break;
++    case ZOS_ARG_LLONG:
++      n = snprintf(dst, room, spec, vals[pos].ll);
++      break;
++    default:
++      n = snprintf(dst, room, spec, vals[pos].ptr);
++      break;
++    }
++    if (n < 0)
++      return -1;
++    total += n;
++    lit = convs[k].end;
++  }
++  if (size > 0)
++    buf[total < size ? total : size - 1] = '\0';
++  return (int)total;
++}
++#endif // KMP_OS_ZOS
++
+ // Return the number of characters written
+ int __kmp_str_buf_vprint(kmp_str_buf_t *buffer, char const *format,
+                          va_list args) {
