@@ -1,0 +1,15 @@
+diff --git a/openmp/runtime/src/z_Linux_util.cpp b/openmp/runtime/src/z_Linux_util.cpp
+index 7aa7579..47d92ee 100644
+--- a/openmp/runtime/src/z_Linux_util.cpp
++++ b/openmp/runtime/src/z_Linux_util.cpp
+@@ -1222,7 +1222,9 @@ static void __kmp_install_one_handler(int sig, sig_func_t handler_func,
+ 
+ static void __kmp_remove_one_handler(int sig) {
+   KB_TRACE(60, ("__kmp_remove_one_handler( %d )\n", sig));
+-  if (sigismember(&__kmp_sigset, sig)) {
++  // sigismember() returns -1 for a signal number the system does not know
++  // (z/OS does not define every number below NSIG): only 1 means "member".
++  if (sigismember(&__kmp_sigset, sig) == 1) {
+     struct sigaction old;
+     KMP_MB(); // Flush all pending memory write invalidates.
+     __kmp_sigaction(sig, &__kmp_sighldrs[sig], &old);
