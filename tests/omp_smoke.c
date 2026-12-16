@@ -126,15 +126,18 @@ int main(void) {
   }
 
   {
-    int lvl = -1;
+    /* two active levels: each outer thread runs an inner team of 2 */
+    int inner = 0;
+    omp_set_max_active_levels(2);
 #pragma omp parallel num_threads(2)
     {
 #pragma omp parallel num_threads(2)
-#pragma omp single
-      if (omp_get_level() == 2)
-        lvl = 2;
+      if (omp_get_active_level() == 2 && omp_get_num_threads() == 2) {
+#pragma omp atomic update
+        inner++;
+      }
     }
-    check("nested parallel", lvl == 2);
+    check("nested parallel", inner == 4);
   }
 
   check("omp_get_wtime", omp_get_wtime() > 0.0);

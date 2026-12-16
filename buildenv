@@ -66,6 +66,8 @@ zopen_check() {
   else
     OMP_NUM_THREADS=4 "$t/omp_smoke"
     rc=$?
+    # after the process ended, so a crash in exit-time cleanup is caught too
+    echo "exit status $rc"
   fi
   return $rc
 }
@@ -74,8 +76,10 @@ zopen_check_results() {
   chk="$1/$2_check.log"
   ok=$(grep -c "^OK " "${chk}")
   failed=$(grep -c "^FAIL " "${chk}")
-  # a crash or hang before the end counts as one more failure
-  grep -q "^done" "${chk}" || failed=$((failed + 1))
+  # a crash, a hang or a non-zero exit status counts as one more failure
+  if ! grep -q "^done" "${chk}" || ! grep -q "^exit status 0$" "${chk}"; then
+    failed=$((failed + 1))
+  fi
   echo "actualFailures:${failed}"
   echo "totalTests:$((ok + failed))"
   echo "expectedFailures:0"
