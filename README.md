@@ -11,10 +11,10 @@ C/C++ for Open Enterprise Languages 3 (OEL 3). The z/OS fixes for the runtime
 are described in [patches/README.md](patches/README.md).
 
 A smoke test (`tests/omp_smoke.c`, run by `zopen build`) compiles a program with
-`-fopenmp` and runs it with 4 threads. It covers parallel regions with many
-shared variables, critical, atomic, barrier, threadprivate, tasks, dynamic loop
+`-fopenmp` and runs it with 4 threads. It covers parallel regions with 10 and
+20 shared variables, critical, atomic, barrier, threadprivate, tasks, dynamic loop
 scheduling with reduction, and nested parallelism. With OEL 3 (clang 21.1.1) it
-passes 12 of 12 checks.
+passes all 13 checks.
 
 Compiler requirement: use OEL 3 (`ZOPEN_COMP=CLANG` picks the first `clang` on
 `PATH`). IBM Open XL C/C++ 2.1 (clang 18.1.8) builds the runtime itself, but

@@ -115,6 +115,31 @@ int main(void) {
     check("tasks", f == 75025);
   }
 
+  /* More than 15 shared variables: the generic LLVM invoker stops at 15
+     arguments; z/OS passes up to 64. */
+  {
+    int w[20], *p[20];
+    long total = 0;
+    for (i = 0; i < 20; i++) {
+      w[i] = i + 1;
+      p[i] = &w[i];
+    }
+    {
+      int *p0 = p[0], *p1 = p[1], *p2 = p[2], *p3 = p[3], *p4 = p[4],
+          *p5 = p[5], *p6 = p[6], *p7 = p[7], *p8 = p[8], *p9 = p[9],
+          *p10 = p[10], *p11 = p[11], *p12 = p[12], *p13 = p[13],
+          *p14 = p[14], *p15 = p[15], *p16 = p[16], *p17 = p[17],
+          *p18 = p[18], *p19 = p[19];
+#pragma omp parallel num_threads(want) reduction(+ : total)                   \
+    shared(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14,  \
+           p15, p16, p17, p18, p19)
+      total += *p0 + *p1 + *p2 + *p3 + *p4 + *p5 + *p6 + *p7 + *p8 + *p9 +
+               *p10 + *p11 + *p12 + *p13 + *p14 + *p15 + *p16 + *p17 +
+               *p18 + *p19;
+    }
+    check("20 shared variables", total == 210L * want);
+  }
+
   {
     long s = 0, ref = 0;
 #pragma omp parallel for num_threads(want) schedule(dynamic, 7) reduction(+ : s)

@@ -25,7 +25,7 @@ otherwise should be checked first.
 | File | Label | Change |
 |---|---|---|
 | `kmp_platform.h` | Upstream | `KMP_OS_ZOS` (from `__MVS__`), counted as a Unix OS. |
-| `CMakeLists.txt`, `kmp_invoke_microtask.cpp` | Upstream | No `z_Linux_asm.S` on z/OS (its s390x code is for Linux); `__kmp_invoke_microtask` comes from the generic C version in `kmp_invoke_microtask.cpp`, which handles up to 15 arguments of the outlined function. |
+| `CMakeLists.txt`, `kmp_invoke_microtask.cpp` | Upstream | No `z_Linux_asm.S` on z/OS (its s390x code is for Linux); `__kmp_invoke_microtask` comes from the generic C version in `kmp_invoke_microtask.cpp`. That version handles at most 15 arguments of the outlined function (one per shared variable); on z/OS it calls the function with 64 argument slots instead, unused ones NULL, which is safe with XPLINK because the caller owns the argument area. |
 | `kmp.h`, `kmp_runtime.cpp`, `kmp_ftn_entry.h` | Upstream | z/OS joins the generic Unix paths: spin-wait defaults, reduction method selection, `omp_get_thread_num()` through `__kmp_entry_gtid()`. |
 | `kmp_affinity.cpp` | Upstream | `KMPAffinity::pick_api()` only when affinity is supported (it is not on z/OS). |
 | `kmp_os.h`, `ompt-general.cpp` | Upstream | `dlsym(NULL, ...)` instead of `RTLD_DEFAULT`/`RTLD_NEXT`, which z/OS does not have. |
